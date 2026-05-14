@@ -28,15 +28,28 @@ class JiraClient:
         params = {}
         if expand:
             params['expand'] = expand
-        else:
-            params['expand'] = 'changelog'
 
-        return self._request('GET', f"/issue/{issue_key}", params=params)
+        result = self._request('GET', f"/issue/{issue_key}", params=params)
+        return self._simplify_issue(result)
 
     def get_issue_comments(self, issue_key: str) -> List[Dict[str, Any]]:
         """Get all comments for an issue"""
-        issue = self.get_issue(issue_key)
-        return issue.get('fields', {}).get('comment', {}).get('comments', [])
+        result = self._request('GET', f"/issue/{issue_key}/comment")
+        comments = result.get('comments', [])
+        for comment in comments:
+            if comment.get('body'):
+                comment['body'] = self._extract_adf_text(comment['body'])
+        return comments
+
+    def _simplify_issue(self, issue: Dict[str, Any]) -> Dict[str, Any]:
+        """Convert ADF fields to plain text in an issue response."""
+        fields = issue.get('fields', {})
+        if fields.get('description'):
+            fields['description'] = self._extract_adf_text(fields['description'])
+        for comment in fields.get('comment', {}).get('comments', []):
+            if comment.get('body'):
+                comment['body'] = self._extract_adf_text(comment['body'])
+        return issue
 
     def add_comment(self, issue_key: str, comment_text: str) -> Dict[str, Any]:
         """Add a comment to an issue"""
@@ -57,7 +70,7 @@ class JiraClient:
                 ]
             }
         }
-        return self._request('POST', f"/issue/{issue_key}/comments", json=data)
+        return self._request('POST', f"/issue/{issue_key}/comment", json=data)
 
     def update_comment(self, issue_key: str, comment_id: str, comment_text: str) -> Dict[str, Any]:
         """Update an existing comment"""
@@ -78,7 +91,7 @@ class JiraClient:
                 ]
             }
         }
-        return self._request('PUT', f"/issue/{issue_key}/comments/{comment_id}", json=data)
+        return self._request('PUT', f"/issue/{issue_key}/comment/{comment_id}", json=data)
 
     def create_issue(self, project_key: str, issue_type: str, summary: str,
                      description: Optional[str] = None, fields: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -187,9 +200,10 @@ class JiraClient:
 
     def search_issues(self, jql: str, max_results: int = 50) -> List[Dict[str, Any]]:
         """Search for issues using JQL"""
-        params = {
+        data = {
             'jql': jql,
             'maxResults': max_results,
+            'fields': ['key', 'summary', 'status', 'issuetype', 'priority', 'assignee'],
         }
-        result = self._request('GET', "/search", params=params)
+        result = self._request('POST', "/search/jql", json=data)
         return result.get('issues', [])
