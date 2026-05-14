@@ -82,8 +82,17 @@ def get_create_meta(project_key: str) -> str:
 
 @mcp.tool()
 def get_issue_type_fields(project_key: str, issue_type_id: str) -> str:
-    """Get fields available for a specific issue type (use get_create_meta first to get the issue type ID)"""
+    """Get fields for a specific issue type (use get_create_meta first to get the issue type ID).
+    Required fields always include all allowedValues. Optional fields with more than 20 options
+    are truncated and marked with _truncated: true — use get_field_options to get the full list."""
     return json.dumps(jira.get_issue_type_fields(project_key, issue_type_id), indent=2)
+
+
+@mcp.tool()
+def get_field_options(project_key: str, issue_type_id: str, field_id: str) -> str:
+    """Get all allowed values for a specific field of an issue type. Use when get_issue_type_fields
+    returns _truncated: true for a field you need."""
+    return json.dumps(jira.get_field_options(project_key, issue_type_id, field_id), indent=2)
 
 
 @mcp.tool()

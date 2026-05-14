@@ -222,9 +222,43 @@ class JiraClient:
         return self._clean(result.get('issueTypes', []))
 
     def get_issue_type_fields(self, project_key: str, issue_type_id: str) -> List[Dict[str, Any]]:
-        """Get fields available for a specific issue type"""
+        """Get fields for a specific issue type, truncating allowedValues on optional fields"""
         result = self._request('GET', f"/issue/createmeta/{project_key}/issuetypes/{issue_type_id}")
-        return self._clean(result.get('fields', []))
+        return self._clean_fields(result.get('fields', []))
+
+    def get_field_options(self, project_key: str, issue_type_id: str, field_id: str) -> List[Dict[str, Any]]:
+        """Get all allowed values for a specific field"""
+        result = self._request('GET', f"/issue/createmeta/{project_key}/issuetypes/{issue_type_id}")
+        for field in result.get('fields', []):
+            if field.get('fieldId') == field_id:
+                return [
+                    {k: v for k, v in av.items() if k in ('id', 'name', 'value') and v}
+                    for av in field.get('allowedValues', [])
+                ]
+        return []
+
+    def _clean_fields(self, fields: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """Keep only essential field metadata; truncate allowedValues on optional fields >20 options."""
+        result = []
+        for field in fields:
+            allowed = [
+                {k: v for k, v in av.items() if k in ('id', 'name', 'value') and v}
+                for av in field.get('allowedValues', [])
+            ]
+            cleaned: Dict[str, Any] = {
+                'fieldId': field.get('fieldId'),
+                'name': field.get('name'),
+                'required': field.get('required', False),
+                'schema': field.get('schema'),
+            }
+            if allowed:
+                if not cleaned['required'] and len(allowed) > 20:
+                    cleaned['allowedValues'] = allowed[:20]
+                    cleaned['_truncated'] = True
+                else:
+                    cleaned['allowedValues'] = allowed
+            result.append(cleaned)
+        return result
 
     def search_issues(self, jql: str, max_results: int = 50) -> List[Dict[str, Any]]:
         """Search for issues using JQL"""
