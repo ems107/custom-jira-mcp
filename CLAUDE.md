@@ -67,23 +67,27 @@ Fetches full issue details including:
 Returns only the comments array for an issue. Comment bodies are plain text.
 
 ### add_comment(issue_key, comment)
-Adds a new comment. Plain text is wrapped in ADF automatically.
+Adds a new comment. Supports Markdown: `# H1`, `## H2`, `**bold**`, `*italic*`, `` `code` ``, fenced code blocks, `- lists`. Markdown is converted to ADF automatically.
 
 ### update_comment(issue_key, comment_id, comment)
-Edits an existing comment.
+Replaces an existing comment body. Same Markdown support as `add_comment`. Get `comment_id` from `get_issue` or `get_issue_comments`.
 
 ### reply_to_comment(issue_key, comment_id, reply)
-Adds a comment quoting the original comment.
+Adds a comment quoting the original. Same Markdown support as `add_comment`. Get `comment_id` from `get_issue` or `get_issue_comments`.
 
 ### create_issue(project_key, issue_type, summary, description?, fields?)
-Creates a new issue. `fields` is an optional JSON string with additional custom fields.
+Creates a new issue. `issue_type` must be the type **name** (e.g. "Task", "Bug") — not the ID.
+`fields` is an optional JSON string with additional custom fields.
 Use `get_create_meta` + `get_issue_type_fields` first to discover required fields and valid values.
+Description supports Markdown (same syntax as `add_comment`).
 
 ### update_issue(issue_key, summary?, description?, fields?)
-Updates an existing issue. All parameters optional.
+Updates an existing issue. All parameters optional. **Warning**: `description` replaces the entire existing description — fetch it first with `get_issue` if you need to preserve content.
+Description supports Markdown (same syntax as `add_comment`).
 
 ### link_issues(issue_key, target_key, link_type?)
-Links two issues. Common link types: "relates to", "is blocked by", "blocks", "is cloned by", "clones".
+Links two issues. Direction: `issue_key` → `target_key` (e.g. `link_type="blocks"` means issue_key blocks target_key).
+Common link types: "relates to", "blocks", "is blocked by", "clones", "is cloned by", "duplicates", "is duplicated by".
 
 ### search_issues(jql, max_results?)
 Searches using JQL. Returns key, summary, status, issuetype, priority and assignee for each match.
@@ -210,4 +214,4 @@ The server uses the `mcp` Python library with `FastMCP`:
 - **Error handling**: HTTP errors include the full Jira response body, so validation messages (e.g. missing required fields) are visible
 - **Rate limits**: Jira Cloud has rate limits (~10 req/sec). Excessive tool use could hit them.
 - **API version**: Uses Jira REST API v3 (latest, preferred over v2). Before implementing or modifying any API call, verify the exact endpoint URL and parameters in the official docs (https://developer.atlassian.com/cloud/jira/platform/rest/v3/) — do not guess or assume based on patterns from other endpoints.
-- **Rich text format**: Comments use Atlassian Document Format (ADF). Plain text is wrapped automatically.
+- **Rich text format**: Descriptions and comments accept Markdown. The client converts it to Atlassian Document Format (ADF) automatically. Supported: headings, bold, italic, inline code, fenced code blocks, bullet lists, ordered lists, links.

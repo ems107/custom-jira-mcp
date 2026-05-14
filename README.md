@@ -66,24 +66,26 @@ Full fields, comments, and custom fields. Input: `issue_key` (e.g. `PROJ-123`).
 Input: `issue_key`.
 
 ### **add_comment** — Add a comment
-Inputs: `issue_key`, `comment` (plain text, converted to ADF automatically).
+Inputs: `issue_key`, `comment`. Supports Markdown: `# H1`, `**bold**`, `*italic*`, `` `code` ``, fenced code blocks, `- lists`. Converted to Jira rich text automatically.
 
 ### **update_comment** — Edit a comment
-Inputs: `issue_key`, `comment_id`, `comment` (new text).
+Inputs: `issue_key`, `comment_id`, `comment`. Same Markdown support. Get `comment_id` from `get_issue` or `get_issue_comments`.
 
 ### **reply_to_comment** — Reply quoting original
-Inputs: `issue_key`, `comment_id`, `reply`.
+Inputs: `issue_key`, `comment_id`, `reply`. Same Markdown support. Get `comment_id` from `get_issue` or `get_issue_comments`.
 
 ### **create_issue** — Create a new issue
-Inputs: `project_key`, `issue_type`, `summary`, `description` (optional), `fields` (optional JSON string).
-Use `get_create_meta` + `get_issue_type_fields` first to discover required fields.
+Inputs: `project_key`, `issue_type` (type **name**, e.g. `"Task"`), `summary`, `description` (optional), `fields` (optional JSON string).
+Use `get_create_meta` + `get_issue_type_fields` first to discover required fields. Description supports Markdown.
 
 ### **update_issue** — Update an existing issue
 Inputs: `issue_key`, `summary` (optional), `description` (optional), `fields` (optional JSON string).
+**Note**: `description` replaces the entire existing description. Description supports Markdown.
 
 ### **link_issues** — Link two issues
 Inputs: `issue_key`, `target_key`, `link_type` (default: `"relates to"`).
-Common types: `"relates to"`, `"blocks"`, `"is blocked by"`, `"clones"`, `"is cloned by"`.
+Direction: `issue_key` → `target_key` (e.g. `"blocks"` means issue_key blocks target_key).
+Common types: `"relates to"`, `"blocks"`, `"is blocked by"`, `"clones"`, `"is cloned by"`, `"duplicates"`, `"is duplicated by"`.
 
 ### **search_issues** — Search with JQL
 Inputs: `jql`, `max_results` (optional, default 50).
