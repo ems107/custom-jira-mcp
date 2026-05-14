@@ -24,19 +24,22 @@ Claude ←→ MCP Server (this repo) ←→ Jira API
 custom-jira-mcp/
 ├── server.py              — Flask HTTP server, implements MCP protocol
 ├── jira_client.py         — Jira API wrapper (requests library)
-├── config.py              — Configuration loader (reads config.local.json)
-├── config.example.json    — Template for credentials (check this in)
-├── config.local.json      — YOUR credentials (gitignored, never commit)
+├── config.py              — Configuration loader (reads env vars or ~/.custom-jira-mcp/config.json)
+├── config.example.json    — Template for credentials (reference only, check this in)
 ├── requirements.txt       — Python dependencies (Flask, requests)
 ├── .gitignore             — Prevents accidental credential leaks
 └── README.md              — User-facing setup instructions
+
+Note: Your actual credentials go in ~/.custom-jira-mcp/config.json (outside this repo)
 ```
 
 ## How It Works
 
 ### Startup Flow
 1. User runs `python server.py`
-2. `server.py` calls `config.py` to load credentials from `config.local.json`
+2. `server.py` calls `config.py` to load credentials from:
+   - Environment variables (JIRA_URL, JIRA_EMAIL, JIRA_API_TOKEN) if available, OR
+   - `~/.custom-jira-mcp/config.json` if it exists
 3. `server.py` creates a `JiraClient` instance with those credentials
 4. Flask server starts on `127.0.0.1:3000`, ready for requests
 
@@ -48,7 +51,7 @@ custom-jira-mcp/
 5. Returns result as JSON to Claude
 
 ### Data Flow Security
-- **Credentials**: Stored locally in `config.local.json` (gitignored). Never leave the MCP server.
+- **Credentials**: Stored in environment variables OR `~/.custom-jira-mcp/config.json` (outside repo). Never leave the MCP server, never committed to git.
 - **Claude**: Receives results as text/JSON, never sees credentials.
 - **Jira**: Called with basic auth (HTTP Basic with email + API token per Jira Cloud spec).
 
@@ -87,13 +90,19 @@ cd custom-jira-mcp
 pip install -r requirements.txt
 ```
 
-### 2. Create config from template
+### 2. Create credentials directory and config file (Option A: recommended for local development)
+Create the credentials directory:
 ```powershell
-cp config.example.json config.local.json
+mkdir $env:USERPROFILE\.custom-jira-mcp
+```
+
+Copy the template:
+```powershell
+cp config.example.json $env:USERPROFILE\.custom-jira-mcp\config.json
 ```
 
 ### 3. Fill in credentials
-Edit `config.local.json`:
+Edit `~/.custom-jira-mcp/config.json`:
 ```json
 {
   "jira": {
@@ -111,7 +120,14 @@ Edit `config.local.json`:
 **To get API token**:
 1. Go to https://id.atlassian.com/manage-profile/security/api-tokens
 2. Click "Create API token"
-3. Paste into `config.local.json`
+3. Paste into `~/.custom-jira-mcp/config.json`
+
+**Alternative (Option B): Use environment variables** instead of config file:
+```powershell
+$env:JIRA_URL = "https://your-instance.atlassian.net"
+$env:JIRA_EMAIL = "your-email@example.com"
+$env:JIRA_API_TOKEN = "your-api-token"
+```
 
 ### 4. Start the server
 ```powershell
@@ -132,7 +148,7 @@ Add to `.claude/settings.json`:
     "jira": {
       "command": "python",
       "args": [
-        "C:\\Users\\edgar\\git\\OrchardCore.DistribWebAPI_0\\custom-jira-mcp\\server.py"
+        "C:\\Users\\edgar\\git\\custom-jira-mcp_0\\server.py"
       ]
     }
   }
@@ -152,7 +168,11 @@ client.add_comment("PROJ-123", "My comment")
 ```
 
 ### Config Management
-Configuration is immutable after load. If you change `config.local.json`, restart the server.
+Configuration is immutable after load. If you change `~/.custom-jira-mcp/config.json` or environment variables, restart the server.
+
+The config loader checks in this order:
+1. Environment variables (JIRA_URL, JIRA_EMAIL, JIRA_API_TOKEN)
+2. Config file at `~/.custom-jira-mcp/config.json`
 
 ```python
 from config import get_jira_config, get_server_config
@@ -168,9 +188,9 @@ The server implements a simplified MCP protocol via JSON-RPC:
 
 ## Troubleshooting
 
-### "config.local.json not found"
-- Copy `config.example.json` to `config.local.json`
-- Fill in all required fields (url, email, api_token)
+### "No credentials found"
+- Option A: Create `~/.custom-jira-mcp/config.json` from the `config.example.json` template
+- Option B: Set environment variables JIRA_URL, JIRA_EMAIL, JIRA_API_TOKEN
 
 ### "401 Unauthorized" from Jira
 - Check email is correct (often your Atlassian email, not display name)
@@ -203,8 +223,8 @@ Once stable, this can be configured to launch automatically:
 This would launch the server when Claude Code starts and shut it down when you close Claude.
 
 ### Remote Deployment
-Can be deployed to AWS Lambda, DigitalOcean, or any cloud provider. Would require:
-- Environment variables for credentials (instead of config.local.json)
+Can be deployed to AWS Lambda, DigitalOcean, or any cloud provider. The code already supports:
+- Environment variables for credentials (JIRA_URL, JIRA_EMAIL, JIRA_API_TOKEN) — perfect for cloud deployments
 - HTTPS + authentication token for the server endpoint
 - Different `mcps` config in settings.json (remote URL instead of local command)
 
@@ -231,8 +251,9 @@ See README.md for remote deployment notes.
 
 ## Notes for Future Work
 
-- **Credentials rotation**: If you rotate your Jira API token, update `config.local.json` and restart
+- **Credentials rotation**: If you rotate your Jira API token, update `~/.custom-jira-mcp/config.json` or your environment variables and restart
 - **Error handling**: Server returns Jira API errors as-is; Claude can interpret them
 - **Rate limits**: Jira Cloud has rate limits (~10 req/sec). Excessive tool use could hit them.
 - **API version**: Uses Jira REST API v3 (latest, preferred over v2)
 - **Rich text format**: Comments use Atlassian Document Format (ADF). Plain text is wrapped automatically.
+- **About reference**: Users can create `~/.custom-jira-mcp/about.txt` with a link to this repo as documentation

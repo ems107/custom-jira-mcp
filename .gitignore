@@ -1,4 +1,4 @@
-config.local.json
+# Python
 __pycache__/
 *.pyc
 *.pyo
@@ -7,3 +7,5 @@ dist/
 build/
 .venv/
 venv/
+
+# Note: Credentials are now stored in ~/.custom-jira-mcp/config.json (outside this repo)

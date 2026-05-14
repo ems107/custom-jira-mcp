@@ -13,14 +13,26 @@ pip install -r requirements.txt
 
 ### 2. Configure credentials
 
-Copy `config.example.json` to `config.local.json`:
+Credentials are stored outside this repository for security. Choose one option:
 
+#### Option A: Config file (recommended for local development)
+
+1. Create the directory (Windows):
 ```bash
-cp config.example.json config.local.json
+mkdir $env:USERPROFILE\.custom-jira-mcp
 ```
 
-Edit `config.local.json` with your Jira details:
+Or (Mac/Linux):
+```bash
+mkdir ~/.custom-jira-mcp
+```
 
+2. Copy the template:
+```bash
+cp config.example.json ~/.custom-jira-mcp/config.json
+```
+
+3. Edit `~/.custom-jira-mcp/config.json` with your Jira details:
 ```json
 {
   "jira": {
@@ -35,11 +47,20 @@ Edit `config.local.json` with your Jira details:
 }
 ```
 
+#### Option B: Environment variables (for servers/CI)
+
+Set these environment variables before running the server:
+```bash
+$env:JIRA_URL = "https://your-domain.atlassian.net"
+$env:JIRA_EMAIL = "your-email@example.com"
+$env:JIRA_API_TOKEN = "your-api-token"
+```
+
 #### Getting Jira API Token
 
 1. Go to https://id.atlassian.com/manage-profile/security/api-tokens
 2. Click "Create API token"
-3. Copy the token to `config.local.json`
+3. Copy the token to your config file or environment variable
 
 ### 3. Start the server
 
@@ -128,8 +149,8 @@ Example JQL: "project = PROJ AND status = Open AND assignee = currentUser()"
 
 - **server.py** - Flask server implementing MCP protocol
 - **jira_client.py** - Jira API client (wrapper around requests)
-- **config.py** - Configuration loader
-- **config.local.json** - Your credentials (gitignored, never committed)
+- **config.py** - Configuration loader (reads from env vars or ~/.custom-jira-mcp/config.json)
+- **config.example.json** - Template for credentials (never commit actual credentials)
 
 ## Future: Running with hooks
 
@@ -157,11 +178,12 @@ Or for Mac/Linux:
 
 ## Troubleshooting
 
-**"config.local.json not found"**
-- Copy `config.example.json` to `config.local.json` and fill in your credentials
+**"No credentials found"**
+- Option A: Create `~/.custom-jira-mcp/config.json` (copy from `config.example.json` as template)
+- Option B: Set environment variables `JIRA_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`
 
 **"401 Unauthorized"**
-- Check that your email and API token are correct in `config.local.json`
+- Check that your email and API token are correct in `~/.custom-jira-mcp/config.json` or environment variables
 - Make sure the token hasn't expired (regenerate if needed)
 
 **"Connection refused"**
