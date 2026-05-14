@@ -61,6 +61,20 @@ def link_issues(issue_key: str, target_key: str, link_type: str = "relates to") 
 
 
 @mcp.tool()
+def update_issue(issue_key: str, summary: str = "", description: str = "", fields: str = "") -> str:
+    """Update an existing issue. Provide summary, description, or fields (JSON string with extra Jira fields)."""
+    parsed_fields = json.loads(fields) if fields else None
+    result = jira.update_issue(issue_key, summary or None, description or None, parsed_fields)
+    return json.dumps(result if result else {"status": "updated"}, indent=2)
+
+
+@mcp.tool()
+def reply_to_comment(issue_key: str, comment_id: str, reply: str) -> str:
+    """Reply to an existing comment, quoting the original text."""
+    return json.dumps(jira.reply_to_comment(issue_key, comment_id, reply), indent=2)
+
+
+@mcp.tool()
 def search_issues(jql: str, max_results: int = 50) -> str:
     """Search for issues using JQL (e.g. 'project = PROJ AND status = Open')"""
     return json.dumps(jira.search_issues(jql, max_results), indent=2)

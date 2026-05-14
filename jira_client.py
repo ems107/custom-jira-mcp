@@ -122,6 +122,69 @@ class JiraClient:
         }
         return self._request('POST', "/issueLink", json=data)
 
+    def update_issue(self, issue_key: str, summary: str = None, description: str = None,
+                     fields: Dict[str, Any] = None) -> Dict[str, Any]:
+        """Update fields on an existing issue. Returns empty dict on success (Jira returns 204)."""
+        data: Dict[str, Any] = {'fields': {}}
+
+        if summary:
+            data['fields']['summary'] = summary
+
+        if description:
+            data['fields']['description'] = {
+                'version': 1,
+                'type': 'doc',
+                'content': [
+                    {
+                        'type': 'paragraph',
+                        'content': [{'type': 'text', 'text': description}]
+                    }
+                ]
+            }
+
+        if fields:
+            data['fields'].update(fields)
+
+        return self._request('PUT', f"/issue/{issue_key}", json=data)
+
+    def reply_to_comment(self, issue_key: str, comment_id: str, reply_text: str) -> Dict[str, Any]:
+        """Add a comment that quotes an existing comment."""
+        original = self._request('GET', f"/issue/{issue_key}/comment/{comment_id}")
+        author = original.get('author', {}).get('displayName', 'Unknown')
+        quoted_text = self._extract_adf_text(original.get('body', {}))
+
+        data = {
+            'body': {
+                'version': 1,
+                'type': 'doc',
+                'content': [
+                    {
+                        'type': 'blockquote',
+                        'content': [
+                            {
+                                'type': 'paragraph',
+                                'content': [{'type': 'text', 'text': f"{author}: {quoted_text}"}]
+                            }
+                        ]
+                    },
+                    {
+                        'type': 'paragraph',
+                        'content': [{'type': 'text', 'text': reply_text}]
+                    }
+                ]
+            }
+        }
+        return self._request('POST', f"/issue/{issue_key}/comment", json=data)
+
+    def _extract_adf_text(self, node: Dict[str, Any]) -> str:
+        """Recursively extract plain text from an ADF node."""
+        if node.get('type') == 'text':
+            return node.get('text', '')
+        return ' '.join(
+            part for child in node.get('content', [])
+            if (part := self._extract_adf_text(child))
+        )
+
     def search_issues(self, jql: str, max_results: int = 50) -> List[Dict[str, Any]]:
         """Search for issues using JQL"""
         params = {
