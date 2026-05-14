@@ -58,28 +58,45 @@ custom-jira-mcp/
 
 ### get_issue(issue_key)
 Fetches full issue details including:
-- Summary, description, status, assignee, reporter
-- All custom fields
-- Comments (with author, timestamp, ID)
-- Changelog
+- Summary, description (plain text), status, assignee, reporter
+- Non-null custom fields
+- Comments (with author, timestamp, ID; body converted to plain text)
+- Changelog is NOT fetched by default; pass `expand="changelog"` explicitly if needed
 
 ### get_issue_comments(issue_key)
-Returns only the comments array for an issue.
+Returns only the comments array for an issue. Comment bodies are plain text.
 
 ### add_comment(issue_key, comment)
-Adds a new comment. Text is converted to Jira's rich-text format (ADF).
+Adds a new comment. Plain text is wrapped in ADF automatically.
 
 ### update_comment(issue_key, comment_id, comment)
 Edits an existing comment.
 
+### reply_to_comment(issue_key, comment_id, reply)
+Adds a comment quoting the original comment.
+
 ### create_issue(project_key, issue_type, summary, description?, fields?)
 Creates a new issue. `fields` is an optional JSON string with additional custom fields.
+Use `get_create_meta` + `get_issue_type_fields` first to discover required fields and valid values.
+
+### update_issue(issue_key, summary?, description?, fields?)
+Updates an existing issue. All parameters optional.
 
 ### link_issues(issue_key, target_key, link_type?)
 Links two issues. Common link types: "relates to", "is blocked by", "blocks", "is cloned by", "clones".
 
 ### search_issues(jql, max_results?)
-Searches using JQL. Returns issues matching the query.
+Searches using JQL. Returns key, summary, status, issuetype, priority and assignee for each match.
+
+### get_create_meta(project_key)
+Returns the list of available issue types for a project (name + id). Use before `create_issue` to know valid `issue_type` values.
+
+### get_issue_type_fields(project_key, issue_type_id)
+Returns fields available for a specific issue type, including which are required and their allowed values.
+Optional fields with >20 allowed values are truncated (`_truncated: true`). Use `get_field_options` to expand them.
+
+### get_field_options(project_key, issue_type_id, field_id)
+Returns all allowed values for a specific field. Use when `get_issue_type_fields` shows `_truncated: true`.
 
 ## Setup & Installation
 
@@ -190,7 +207,7 @@ The server uses the `mcp` Python library with `FastMCP`:
 ## Notes for Future Work
 
 - **Credentials rotation**: If you rotate your Jira API token, run `set_credentials.py` again (or update your environment variables) and restart Claude Code
-- **Error handling**: Server returns Jira API errors as-is; Claude can interpret them
+- **Error handling**: HTTP errors include the full Jira response body, so validation messages (e.g. missing required fields) are visible
 - **Rate limits**: Jira Cloud has rate limits (~10 req/sec). Excessive tool use could hit them.
-- **API version**: Uses Jira REST API v3 (latest, preferred over v2)
+- **API version**: Uses Jira REST API v3 (latest, preferred over v2). Before implementing or modifying any API call, verify the exact endpoint URL and parameters in the official docs (https://developer.atlassian.com/cloud/jira/platform/rest/v3/) — do not guess or assume based on patterns from other endpoints.
 - **Rich text format**: Comments use Atlassian Document Format (ADF). Plain text is wrapped automatically.

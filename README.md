@@ -76,6 +76,7 @@ Inputs: `issue_key`, `comment_id`, `reply`.
 
 ### **create_issue** — Create a new issue
 Inputs: `project_key`, `issue_type`, `summary`, `description` (optional), `fields` (optional JSON string).
+Use `get_create_meta` + `get_issue_type_fields` first to discover required fields.
 
 ### **update_issue** — Update an existing issue
 Inputs: `issue_key`, `summary` (optional), `description` (optional), `fields` (optional JSON string).
@@ -87,6 +88,16 @@ Common types: `"relates to"`, `"blocks"`, `"is blocked by"`, `"clones"`, `"is cl
 ### **search_issues** — Search with JQL
 Inputs: `jql`, `max_results` (optional, default 50).
 Example: `project = PROJ AND status = Open AND assignee = currentUser()`
+
+### **get_create_meta** — List issue types for a project
+Input: `project_key`. Returns available issue type names and IDs.
+
+### **get_issue_type_fields** — Get fields for an issue type
+Inputs: `project_key`, `issue_type_id`. Returns required/optional fields and their allowed values.
+Optional fields with >20 options are truncated — use `get_field_options` to expand them.
+
+### **get_field_options** — Get all options for a field
+Inputs: `project_key`, `issue_type_id`, `field_id`. Use when `get_issue_type_fields` shows `_truncated: true`.
 
 ## Architecture
 
