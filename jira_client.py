@@ -40,17 +40,17 @@ class JiraClient:
         comments = result.get('comments', [])
         for comment in comments:
             if comment.get('body'):
-                comment['body'] = self._extract_adf_text(comment['body'])
+                comment['body'] = self._adf_to_markdown(comment['body'])
         return comments
 
     def _simplify_issue(self, issue: Dict[str, Any]) -> Dict[str, Any]:
-        """Convert ADF fields to plain text and strip noise from an issue response."""
+        """Convert ADF fields to Markdown and strip noise from an issue response."""
         fields = issue.get('fields', {})
         if fields.get('description'):
-            fields['description'] = self._extract_adf_text(fields['description'])
+            fields['description'] = self._adf_to_markdown(fields['description'])
         for comment in fields.get('comment', {}).get('comments', []):
             if comment.get('body'):
-                comment['body'] = self._extract_adf_text(comment['body'])
+                comment['body'] = self._adf_to_markdown(comment['body'])
         issue['fields'] = self._clean(fields)
         return issue
 
@@ -213,8 +213,73 @@ class JiraClient:
             nodes.append({'type': 'text', 'text': text[last:]})
         return nodes or [{'type': 'text', 'text': text}]
 
+    def _adf_to_markdown(self, node: Dict[str, Any]) -> str:
+        """Convert an ADF node tree to Markdown text, preserving formatting."""
+        node_type = node.get('type', '')
+        children = node.get('content', [])
+
+        if node_type == 'text':
+            text = node.get('text', '')
+            for mark in node.get('marks', []):
+                mt = mark.get('type', '')
+                if mt == 'strong':
+                    text = f'**{text}**'
+                elif mt == 'em':
+                    text = f'*{text}*'
+                elif mt == 'code':
+                    text = f'`{text}`'
+                elif mt == 'link':
+                    href = mark.get('attrs', {}).get('href', '')
+                    text = f'[{text}]({href})'
+                elif mt == 'strike':
+                    text = f'~~{text}~~'
+            return text
+
+        if node_type == 'hardBreak':
+            return '\n'
+
+        if node_type in ('mention', 'emoji', 'inlineCard'):
+            attrs = node.get('attrs', {})
+            return attrs.get('text') or attrs.get('shortName') or attrs.get('url') or ''
+
+        if node_type == 'paragraph':
+            return ''.join(self._adf_to_markdown(c) for c in children)
+
+        if node_type == 'heading':
+            level = node.get('attrs', {}).get('level', 1)
+            return f"{'#' * level} {''.join(self._adf_to_markdown(c) for c in children)}"
+
+        if node_type == 'codeBlock':
+            lang = (node.get('attrs') or {}).get('language') or ''
+            code = ''.join(c.get('text', '') for c in children if c.get('type') == 'text')
+            return f"```{lang}\n{code}\n```"
+
+        if node_type == 'blockquote':
+            inner = '\n\n'.join(self._adf_to_markdown(c) for c in children)
+            return '\n'.join(f'> {line}' for line in inner.split('\n'))
+
+        if node_type == 'bulletList':
+            return '\n'.join(
+                f"- {''.join(self._adf_to_markdown(c) for c in item.get('content', []))}"
+                for item in children
+            )
+
+        if node_type == 'orderedList':
+            return '\n'.join(
+                f"{i}. {''.join(self._adf_to_markdown(c) for c in item.get('content', []))}"
+                for i, item in enumerate(children, 1)
+            )
+
+        if node_type == 'rule':
+            return '---'
+
+        if node_type == 'doc':
+            return '\n\n'.join(p for p in (self._adf_to_markdown(c) for c in children) if p)
+
+        return ''.join(self._adf_to_markdown(c) for c in children)
+
     def _extract_adf_text(self, node: Dict[str, Any]) -> str:
-        """Recursively extract plain text from an ADF node."""
+        """Recursively extract plain text from an ADF node (used only for blockquote sources)."""
         if node.get('type') == 'text':
             return node.get('text', '')
         return ' '.join(

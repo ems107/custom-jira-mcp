@@ -23,17 +23,18 @@ mcp = FastMCP("Jira MCP")
 def get_issue(issue_key: str) -> str:
     """Get full details for an issue (e.g. 'PROJ-123'). Returns: key, summary, description,
     status, assignee, reporter, issuetype, priority, labels, components, and a comments array.
-    Description and comment bodies are returned as plain text (rich text formatting is stripped).
-    Each comment includes: id, author, body, created, updated. Use the comment id with
-    update_comment or reply_to_comment."""
+    Description and comment bodies are returned as Markdown (formatting preserved: headings,
+    bold, italic, code, lists). Each comment includes: id, author, body, created, updated.
+    Use the comment id with update_comment or reply_to_comment.
+    When editing the description, fetch it here first, modify the Markdown, then call update_issue."""
     return json.dumps(jira.get_issue(issue_key), indent=2)
 
 
 @mcp.tool()
 def get_issue_comments(issue_key: str) -> str:
     """Get all comments for an issue (e.g. 'PROJ-123'). Returns a list of comments, each with:
-    id, author, body (plain text), created, updated. Use the comment id with update_comment
-    or reply_to_comment. Prefer get_issue when you also need the issue fields."""
+    id, author, body (Markdown, formatting preserved), created, updated. Use the comment id with
+    update_comment or reply_to_comment. Prefer get_issue when you also need the issue fields."""
     return json.dumps(jira.get_issue_comments(issue_key), indent=2)
 
 

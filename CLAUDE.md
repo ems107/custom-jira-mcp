@@ -58,13 +58,13 @@ custom-jira-mcp/
 
 ### get_issue(issue_key)
 Fetches full issue details including:
-- Summary, description (plain text), status, assignee, reporter
+- Summary, description (Markdown), status, assignee, reporter
 - Non-null custom fields
-- Comments (with author, timestamp, ID; body converted to plain text)
+- Comments (with author, timestamp, ID; body converted to Markdown)
 - Changelog is NOT fetched by default; pass `expand="changelog"` explicitly if needed
 
 ### get_issue_comments(issue_key)
-Returns only the comments array for an issue. Comment bodies are plain text.
+Returns only the comments array for an issue. Comment bodies are Markdown.
 
 ### add_comment(issue_key, comment)
 Adds a new comment. Supports Markdown: `# H1`, `## H2`, `**bold**`, `*italic*`, `` `code` ``, fenced code blocks, `- lists`. Markdown is converted to ADF automatically.
