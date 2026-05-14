@@ -75,6 +75,12 @@ def reply_to_comment(issue_key: str, comment_id: str, reply: str) -> str:
 
 
 @mcp.tool()
+def get_create_meta(project_key: str) -> str:
+    """Get available issue types and their fields for a project, to know what to pass to create_issue"""
+    return json.dumps(jira.get_create_meta(project_key), indent=2)
+
+
+@mcp.tool()
 def search_issues(jql: str, max_results: int = 50) -> str:
     """Search for issues using JQL (e.g. 'project = PROJ AND status = Open')"""
     return json.dumps(jira.search_issues(jql, max_results), indent=2)

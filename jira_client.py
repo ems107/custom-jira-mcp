@@ -215,6 +215,15 @@ class JiraClient:
             if (part := self._extract_adf_text(child))
         )
 
+    def get_create_meta(self, project_key: str) -> Dict[str, Any]:
+        """Get available issue types and their fields for issue creation"""
+        params = {
+            'projectKeys': project_key,
+            'expand': 'projects.issuetypes.fields',
+        }
+        result = self._request('GET', "/issue/createmeta", params=params)
+        return self._clean(result)
+
     def search_issues(self, jql: str, max_results: int = 50) -> List[Dict[str, Any]]:
         """Search for issues using JQL"""
         data = {
