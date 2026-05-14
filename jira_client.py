@@ -17,6 +17,7 @@ class JiraClient:
             url,
             auth=self.auth,
             headers=self.headers,
+            timeout=30,
             **kwargs
         )
         response.raise_for_status()
@@ -126,7 +127,6 @@ class JiraClient:
         params = {
             'jql': jql,
             'maxResults': max_results,
-            'expand': 'changelog'
         }
         result = self._request('GET', "/search", params=params)
         return result.get('issues', [])
