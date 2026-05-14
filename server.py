@@ -33,20 +33,27 @@ def get_issue_comments(issue_key: str) -> str:
 
 @mcp.tool()
 def add_comment(issue_key: str, comment: str) -> str:
-    """Add a comment to an issue"""
+    """Add a comment to an issue. The comment text supports Markdown formatting:
+    headings (# H1, ## H2), **bold**, *italic*, `inline code`, fenced code blocks (```lang),
+    and bullet lists (- item). Markdown is automatically converted to Jira's rich text format."""
     return json.dumps(jira.add_comment(issue_key, comment), indent=2)
 
 
 @mcp.tool()
 def update_comment(issue_key: str, comment_id: str, comment: str) -> str:
-    """Update an existing comment on an issue"""
+    """Update an existing comment on an issue. The comment text supports Markdown formatting:
+    headings (# H1, ## H2), **bold**, *italic*, `inline code`, fenced code blocks (```lang),
+    and bullet lists (- item). Markdown is automatically converted to Jira's rich text format."""
     return json.dumps(jira.update_comment(issue_key, comment_id, comment), indent=2)
 
 
 @mcp.tool()
 def create_issue(project_key: str, issue_type: str, summary: str,
                  description: str = "", fields: str = "") -> str:
-    """Create a new issue. fields is an optional JSON string with additional custom fields"""
+    """Create a new issue. fields is an optional JSON string with additional custom fields.
+    The description supports Markdown formatting: headings (# H1, ## H2), **bold**, *italic*,
+    `inline code`, fenced code blocks (```lang), and bullet lists (- item).
+    Markdown is automatically converted to Jira's rich text format."""
     parsed_fields = json.loads(fields) if fields else None
     return json.dumps(
         jira.create_issue(project_key, issue_type, summary, description or None, parsed_fields),
@@ -62,7 +69,10 @@ def link_issues(issue_key: str, target_key: str, link_type: str = "relates to") 
 
 @mcp.tool()
 def update_issue(issue_key: str, summary: str = "", description: str = "", fields: str = "") -> str:
-    """Update an existing issue. Provide summary, description, or fields (JSON string with extra Jira fields)."""
+    """Update an existing issue. Provide summary, description, or fields (JSON string with extra Jira fields).
+    The description supports Markdown formatting: headings (# H1, ## H2), **bold**, *italic*,
+    `inline code`, fenced code blocks (```lang), and bullet lists (- item).
+    Markdown is automatically converted to Jira's rich text format."""
     parsed_fields = json.loads(fields) if fields else None
     result = jira.update_issue(issue_key, summary or None, description or None, parsed_fields)
     return json.dumps(result if result else {"status": "updated"}, indent=2)
@@ -70,7 +80,9 @@ def update_issue(issue_key: str, summary: str = "", description: str = "", field
 
 @mcp.tool()
 def reply_to_comment(issue_key: str, comment_id: str, reply: str) -> str:
-    """Reply to an existing comment, quoting the original text."""
+    """Reply to an existing comment, quoting the original text. The reply supports Markdown formatting:
+    headings (# H1, ## H2), **bold**, *italic*, `inline code`, fenced code blocks (```lang),
+    and bullet lists (- item). Markdown is automatically converted to Jira's rich text format."""
     return json.dumps(jira.reply_to_comment(issue_key, comment_id, reply), indent=2)
 
 

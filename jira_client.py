@@ -1,3 +1,4 @@
+import re
 import requests
 from typing import Any, Dict, List, Optional
 from requests.auth import HTTPBasicAuth
@@ -70,46 +71,12 @@ class JiraClient:
         return obj
 
     def add_comment(self, issue_key: str, comment_text: str) -> Dict[str, Any]:
-        """Add a comment to an issue"""
-        data = {
-            'body': {
-                'version': 1,
-                'type': 'doc',
-                'content': [
-                    {
-                        'type': 'paragraph',
-                        'content': [
-                            {
-                                'type': 'text',
-                                'text': comment_text
-                            }
-                        ]
-                    }
-                ]
-            }
-        }
-        return self._request('POST', f"/issue/{issue_key}/comment", json=data)
+        """Add a comment to an issue. Supports Markdown formatting."""
+        return self._request('POST', f"/issue/{issue_key}/comment", json={'body': self._markdown_to_adf(comment_text)})
 
     def update_comment(self, issue_key: str, comment_id: str, comment_text: str) -> Dict[str, Any]:
-        """Update an existing comment"""
-        data = {
-            'body': {
-                'version': 1,
-                'type': 'doc',
-                'content': [
-                    {
-                        'type': 'paragraph',
-                        'content': [
-                            {
-                                'type': 'text',
-                                'text': comment_text
-                            }
-                        ]
-                    }
-                ]
-            }
-        }
-        return self._request('PUT', f"/issue/{issue_key}/comment/{comment_id}", json=data)
+        """Update an existing comment. Supports Markdown formatting."""
+        return self._request('PUT', f"/issue/{issue_key}/comment/{comment_id}", json={'body': self._markdown_to_adf(comment_text)})
 
     def create_issue(self, project_key: str, issue_type: str, summary: str,
                      description: Optional[str] = None, fields: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -123,21 +90,7 @@ class JiraClient:
         }
 
         if description:
-            data['fields']['description'] = {
-                'version': 1,
-                'type': 'doc',
-                'content': [
-                    {
-                        'type': 'paragraph',
-                        'content': [
-                            {
-                                'type': 'text',
-                                'text': description
-                            }
-                        ]
-                    }
-                ]
-            }
+            data['fields']['description'] = self._markdown_to_adf(description)
 
         if fields:
             data['fields'].update(fields)
@@ -162,16 +115,7 @@ class JiraClient:
             data['fields']['summary'] = summary
 
         if description:
-            data['fields']['description'] = {
-                'version': 1,
-                'type': 'doc',
-                'content': [
-                    {
-                        'type': 'paragraph',
-                        'content': [{'type': 'text', 'text': description}]
-                    }
-                ]
-            }
+            data['fields']['description'] = self._markdown_to_adf(description)
 
         if fields:
             data['fields'].update(fields)
@@ -191,21 +135,83 @@ class JiraClient:
                 'content': [
                     {
                         'type': 'blockquote',
-                        'content': [
-                            {
-                                'type': 'paragraph',
-                                'content': [{'type': 'text', 'text': f"{author}: {quoted_text}"}]
-                            }
-                        ]
+                        'content': [{'type': 'paragraph', 'content': [{'type': 'text', 'text': f"{author}: {quoted_text}"}]}]
                     },
-                    {
-                        'type': 'paragraph',
-                        'content': [{'type': 'text', 'text': reply_text}]
-                    }
+                    *self._md_blocks(reply_text)
                 ]
             }
         }
         return self._request('POST', f"/issue/{issue_key}/comment", json=data)
+
+    def _markdown_to_adf(self, text: str) -> Dict[str, Any]:
+        """Convert Markdown text to Atlassian Document Format (ADF)."""
+        return {'version': 1, 'type': 'doc', 'content': self._md_blocks(text)}
+
+    def _md_blocks(self, text: str) -> List[Dict[str, Any]]:
+        """Parse Markdown into ADF block nodes."""
+        blocks = []
+        lines = text.split('\n')
+        i = 0
+        while i < len(lines):
+            line = lines[i]
+            if line.startswith('```'):
+                lang = line[3:].strip()
+                code_lines, i = [], i + 1
+                while i < len(lines) and not lines[i].startswith('```'):
+                    code_lines.append(lines[i])
+                    i += 1
+                blocks.append({'type': 'codeBlock', 'attrs': {'language': lang}, 'content': [{'type': 'text', 'text': '\n'.join(code_lines)}]})
+            elif re.match(r'^#{1,6} ', line):
+                level = len(line) - len(line.lstrip('#'))
+                blocks.append({'type': 'heading', 'attrs': {'level': level}, 'content': self._md_inline(line[level:].strip())})
+            elif re.match(r'^[-*] ', line):
+                items = []
+                while i < len(lines) and re.match(r'^[-*] ', lines[i]):
+                    items.append({'type': 'listItem', 'content': [{'type': 'paragraph', 'content': self._md_inline(lines[i][2:])}]})
+                    i += 1
+                blocks.append({'type': 'bulletList', 'content': items})
+                continue
+            elif re.match(r'^\d+\. ', line):
+                items = []
+                while i < len(lines) and re.match(r'^\d+\. ', lines[i]):
+                    items.append({'type': 'listItem', 'content': [{'type': 'paragraph', 'content': self._md_inline(re.sub(r'^\d+\. ', '', lines[i]))}]})
+                    i += 1
+                blocks.append({'type': 'orderedList', 'content': items})
+                continue
+            elif line.strip():
+                para_lines = []
+                while i < len(lines) and lines[i].strip() and not re.match(r'^#{1,6} |^[-*] |^\d+\. |^```', lines[i]):
+                    para_lines.append(lines[i])
+                    i += 1
+                if para_lines:
+                    blocks.append({'type': 'paragraph', 'content': self._md_inline('\n'.join(para_lines))})
+                continue
+            i += 1
+        return blocks or [{'type': 'paragraph', 'content': [{'type': 'text', 'text': ''}]}]
+
+    def _md_inline(self, text: str) -> List[Dict[str, Any]]:
+        """Parse inline Markdown into ADF text nodes with marks."""
+        nodes = []
+        pattern = re.compile(r'\*\*(.+?)\*\*|\*(.+?)\*|_(.+?)_|`(.+?)`|\[(.+?)\]\((.+?)\)')
+        last = 0
+        for m in pattern.finditer(text):
+            if m.start() > last:
+                nodes.append({'type': 'text', 'text': text[last:m.start()]})
+            g = m.groups()
+            if g[0]:
+                nodes.append({'type': 'text', 'text': g[0], 'marks': [{'type': 'strong'}]})
+            elif g[1]:
+                nodes.append({'type': 'text', 'text': g[1], 'marks': [{'type': 'em'}]})
+            elif g[2]:
+                nodes.append({'type': 'text', 'text': g[2], 'marks': [{'type': 'em'}]})
+            elif g[3]:
+                nodes.append({'type': 'text', 'text': g[3], 'marks': [{'type': 'code'}]})
+            elif g[4]:
+                nodes.append({'type': 'text', 'text': g[4], 'marks': [{'type': 'link', 'attrs': {'href': g[5]}}]})
+            last = m.end()
+        if last < len(text):
+            nodes.append({'type': 'text', 'text': text[last:]})
+        return nodes or [{'type': 'text', 'text': text}]
 
     def _extract_adf_text(self, node: Dict[str, Any]) -> str:
         """Recursively extract plain text from an ADF node."""
