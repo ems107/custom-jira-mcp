@@ -24,14 +24,12 @@ Claude Code ←→ MCP Server (stdio) ←→ Jira API
 custom-jira-mcp/
 ├── server.py              — MCP server (mcp library, stdio transport)
 ├── jira_client.py         — Jira API wrapper (requests library)
-├── config.py              — Configuration loader (reads env vars or ~/.custom-jira-mcp/config.json)
-├── config.example.json    — Template for credentials (reference only, check this in)
-├── requirements.txt       — Python dependencies (mcp, requests)
+├── config.py              — Configuration loader (reads env vars or Windows Credential Manager)
+├── set_credentials.py     — One-time script to store credentials in Windows Credential Manager
+├── requirements.txt       — Python dependencies (mcp, requests, keyring)
 ├── .venv/                 — Virtual environment (not committed)
 ├── .gitignore             — Prevents accidental credential leaks
 └── README.md              — User-facing setup instructions
-
-Note: Your actual credentials go in ~/.custom-jira-mcp/config.json (outside this repo)
 ```
 
 ## How It Works
@@ -40,7 +38,7 @@ Note: Your actual credentials go in ~/.custom-jira-mcp/config.json (outside this
 1. Claude Code spawns `server.py` using the venv Python (stdio transport)
 2. `server.py` calls `config.py` to load credentials from:
    - Environment variables (JIRA_URL, JIRA_EMAIL, JIRA_API_TOKEN) if available, OR
-   - `~/.custom-jira-mcp/config.json` if it exists
+   - Windows Credential Manager (via `keyring`) using service name `custom-jira-mcp`
 3. `server.py` creates a `JiraClient` instance with those credentials
 4. MCP server is ready — Claude Code communicates via stdin/stdout
 
@@ -52,8 +50,8 @@ Note: Your actual credentials go in ~/.custom-jira-mcp/config.json (outside this
 5. Result is returned as JSON to Claude Code via stdout
 
 ### Data Flow Security
-- **Credentials**: Stored in environment variables OR `~/.custom-jira-mcp/config.json` (outside repo). Never leave the MCP server, never committed to git.
-- **Claude**: Receives results as text/JSON, never sees credentials.
+- **Credentials**: Stored in Windows Credential Manager (encrypted with DPAPI, tied to your Windows session) OR environment variables. Never in a plain-text file, never committed to git.
+- **Claude**: Receives results as text/JSON. Cannot read Credential Manager directly — only via explicit commands the user must approve.
 - **Jira**: Called with basic auth (HTTP Basic with email + API token per Jira Cloud spec).
 
 ## Available Tools
@@ -96,30 +94,19 @@ python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 ```
 
-### 3. Create credentials directory and config file
+### 3. Store credentials in Windows Credential Manager
 ```powershell
-mkdir $env:USERPROFILE\.custom-jira-mcp
-copy config.example.json $env:USERPROFILE\.custom-jira-mcp\config.json
+.venv\Scripts\python set_credentials.py
 ```
 
-### 4. Fill in credentials
-Edit `~/.custom-jira-mcp/config.json`:
-```json
-{
-  "jira": {
-    "url": "https://your-instance.atlassian.net",
-    "email": "your-email@example.com",
-    "api_token": "your-api-token-from-atlassian"
-  }
-}
-```
+The script asks for URL, email and API token interactively and stores them encrypted in Windows Credential Manager. Run it again at any time to update any value.
 
-**To get API token**:
+**To get an API token**:
 1. Go to https://id.atlassian.com/manage-profile/security/api-tokens
 2. Click "Create API token"
-3. Paste into `~/.custom-jira-mcp/config.json`
+3. Paste it when `set_credentials.py` asks for it
 
-**Alternative: Use environment variables** instead of config file:
+**Alternative: Use environment variables** instead of Credential Manager:
 ```powershell
 $env:JIRA_URL = "https://your-instance.atlassian.net"
 $env:JIRA_EMAIL = "your-email@example.com"
@@ -154,11 +141,11 @@ client.add_comment("PROJ-123", "My comment")
 ```
 
 ### Config Management
-Configuration is immutable after load. If you change `~/.custom-jira-mcp/config.json` or environment variables, restart Claude Code to reload the server.
+Configuration is immutable after load. If you update credentials (via `set_credentials.py` or environment variables), restart Claude Code to reload the server.
 
 The config loader checks in this order:
 1. Environment variables (JIRA_URL, JIRA_EMAIL, JIRA_API_TOKEN)
-2. Config file at `~/.custom-jira-mcp/config.json`
+2. Windows Credential Manager — service `custom-jira-mcp`, keys `url` / `email` / `api_token`
 
 ```python
 from config import get_jira_config
@@ -174,7 +161,7 @@ The server uses the `mcp` Python library with `FastMCP`:
 ## Troubleshooting
 
 ### "No credentials found"
-- Option A: Create `~/.custom-jira-mcp/config.json` from the `config.example.json` template
+- Option A: Run `set_credentials.py` to store them in Windows Credential Manager
 - Option B: Set environment variables JIRA_URL, JIRA_EMAIL, JIRA_API_TOKEN
 
 ### "401 Unauthorized" from Jira
@@ -202,7 +189,7 @@ The server uses the `mcp` Python library with `FastMCP`:
 
 ## Notes for Future Work
 
-- **Credentials rotation**: If you rotate your Jira API token, update `~/.custom-jira-mcp/config.json` or your environment variables and restart Claude Code
+- **Credentials rotation**: If you rotate your Jira API token, run `set_credentials.py` again (or update your environment variables) and restart Claude Code
 - **Error handling**: Server returns Jira API errors as-is; Claude can interpret them
 - **Rate limits**: Jira Cloud has rate limits (~10 req/sec). Excessive tool use could hit them.
 - **API version**: Uses Jira REST API v3 (latest, preferred over v2)

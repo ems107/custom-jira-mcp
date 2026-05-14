@@ -6,189 +6,109 @@ A custom MCP server that integrates Jira with Claude, allowing Claude to read is
 
 ### 1. Install dependencies
 
-```bash
+```powershell
 cd custom-jira-mcp
-pip install -r requirements.txt
+.venv\Scripts\pip install -r requirements.txt
 ```
 
-### 2. Configure credentials
+### 2. Store credentials
 
-Credentials are stored outside this repository for security. Choose one option:
+Credentials are stored in **Windows Credential Manager** (encrypted, never in a plain-text file).
 
-#### Option A: Config file (recommended for local development)
+Run the setup script once:
 
-1. Create the directory (Windows):
-```bash
-mkdir $env:USERPROFILE\.custom-jira-mcp
+```powershell
+.venv\Scripts\python set_credentials.py
 ```
 
-Or (Mac/Linux):
-```bash
-mkdir ~/.custom-jira-mcp
-```
+It will ask for:
+- Jira URL (e.g. `https://your-instance.atlassian.net`)
+- Email (your Atlassian account email)
+- API Token — get one at https://id.atlassian.com/manage-profile/security/api-tokens
 
-2. Copy the template:
-```bash
-cp config.example.json ~/.custom-jira-mcp/config.json
-```
+Run the script again at any time to update any value. You can also view/edit entries in **Control Panel → Credential Manager → Windows Credentials** (look for `custom-jira-mcp/*`).
 
-3. Edit `~/.custom-jira-mcp/config.json` with your Jira details:
-```json
-{
-  "jira": {
-    "url": "https://your-domain.atlassian.net",
-    "email": "your-email@example.com",
-    "api_token": "your-jira-api-token"
-  },
-  "server": {
-    "host": "127.0.0.1",
-    "port": 3000
-  }
-}
-```
+**Alternative: environment variables** (useful for CI/servers):
 
-#### Option B: Environment variables (for servers/CI)
-
-Set these environment variables before running the server:
-```bash
-$env:JIRA_URL = "https://your-domain.atlassian.net"
+```powershell
+$env:JIRA_URL = "https://your-instance.atlassian.net"
 $env:JIRA_EMAIL = "your-email@example.com"
 $env:JIRA_API_TOKEN = "your-api-token"
 ```
 
-#### Getting Jira API Token
+### 3. Configure Claude Code
 
-1. Go to https://id.atlassian.com/manage-profile/security/api-tokens
-2. Click "Create API token"
-3. Copy the token to your config file or environment variable
-
-### 3. Start the server
-
-```bash
-python server.py
-```
-
-You should see:
-```
-Starting Jira MCP server on 127.0.0.1:3000
-```
-
-## Configure Claude Code to use the MCP
-
-Add this to `.claude/settings.json`:
+Add to `.claude/settings.json` (use the venv Python, not the system one):
 
 ```json
 {
   "mcps": {
     "jira": {
-      "command": "python",
+      "command": "C:\\Users\\edgar\\git\\custom-jira-mcp_0\\.venv\\Scripts\\python.exe",
       "args": [
-        "C:\\absolute\\path\\to\\custom-jira-mcp\\server.py"
+        "C:\\Users\\edgar\\git\\custom-jira-mcp_0\\server.py"
       ]
     }
   }
 }
 ```
 
-Or edit it with the `/update-config` skill:
-
-```
-/update-config
-```
+Claude Code launches the server automatically — no need to start it manually.
 
 ## Available Tools
 
 Once configured, Claude can use these tools:
 
-### 1. **get_issue** - Get issue details
-```
-Get an issue with all fields, comments, and custom fields
-Input: issue_key (e.g., "PROJ-123")
-```
+### **get_issue** — Get issue details
+Full fields, comments, and custom fields. Input: `issue_key` (e.g. `PROJ-123`).
 
-### 2. **get_issue_comments** - Get all comments
-```
-Get all comments on an issue
-Input: issue_key
-```
+### **get_issue_comments** — Get all comments
+Input: `issue_key`.
 
-### 3. **add_comment** - Add a comment
-```
-Add a new comment to an issue
-Inputs: issue_key, comment (text)
-```
+### **add_comment** — Add a comment
+Inputs: `issue_key`, `comment` (plain text, converted to ADF automatically).
 
-### 4. **update_comment** - Update a comment
-```
-Edit an existing comment
-Inputs: issue_key, comment_id, comment (new text)
-```
+### **update_comment** — Edit a comment
+Inputs: `issue_key`, `comment_id`, `comment` (new text).
 
-### 5. **create_issue** - Create new issue
-```
-Create a new issue in Jira
-Inputs: project_key, issue_type, summary, description (optional), fields (optional)
-Example: Create a Bug in PROJECT named "Login broken" 
-```
+### **reply_to_comment** — Reply quoting original
+Inputs: `issue_key`, `comment_id`, `reply`.
 
-### 6. **link_issues** - Link two issues
-```
-Link two issues together
-Inputs: issue_key, target_key, link_type (default: "relates to")
-Link types: "relates to", "is blocked by", "blocks", "is cloned by", "clones", etc.
-```
+### **create_issue** — Create a new issue
+Inputs: `project_key`, `issue_type`, `summary`, `description` (optional), `fields` (optional JSON string).
 
-### 7. **search_issues** - Search with JQL
-```
-Search issues using Jira Query Language
-Inputs: jql (query), max_results (optional, default 50)
-Example JQL: "project = PROJ AND status = Open AND assignee = currentUser()"
-```
+### **update_issue** — Update an existing issue
+Inputs: `issue_key`, `summary` (optional), `description` (optional), `fields` (optional JSON string).
+
+### **link_issues** — Link two issues
+Inputs: `issue_key`, `target_key`, `link_type` (default: `"relates to"`).
+Common types: `"relates to"`, `"blocks"`, `"is blocked by"`, `"clones"`, `"is cloned by"`.
+
+### **search_issues** — Search with JQL
+Inputs: `jql`, `max_results` (optional, default 50).
+Example: `project = PROJ AND status = Open AND assignee = currentUser()`
 
 ## Architecture
 
-- **server.py** - Flask server implementing MCP protocol
-- **jira_client.py** - Jira API client (wrapper around requests)
-- **config.py** - Configuration loader (reads from env vars or ~/.custom-jira-mcp/config.json)
-- **config.example.json** - Template for credentials (never commit actual credentials)
-
-## Future: Running with hooks
-
-Once stable, you can configure Claude Code to auto-start/stop the server:
-
-```json
-{
-  "hooks": {
-    "startup": "python ./custom-jira-mcp/server.py",
-    "shutdown": "taskkill /F /IM python.exe"
-  }
-}
-```
-
-Or for Mac/Linux:
-
-```json
-{
-  "hooks": {
-    "startup": "python ./custom-jira-mcp/server.py &",
-    "shutdown": "pkill -f 'python.*server.py'"
-  }
-}
-```
+- **server.py** — MCP server (FastMCP, stdio transport)
+- **jira_client.py** — Jira REST API v3 wrapper
+- **config.py** — Reads credentials from env vars or Windows Credential Manager (`keyring`)
+- **set_credentials.py** — Interactive script to store/update credentials
 
 ## Troubleshooting
 
-**"No credentials found"**
-- Option A: Create `~/.custom-jira-mcp/config.json` (copy from `config.example.json` as template)
-- Option B: Set environment variables `JIRA_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`
+**"Missing Jira credentials"**
+- Run `set_credentials.py` again and make sure all three values are entered.
+- Or set environment variables `JIRA_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`.
 
 **"401 Unauthorized"**
-- Check that your email and API token are correct in `~/.custom-jira-mcp/config.json` or environment variables
-- Make sure the token hasn't expired (regenerate if needed)
+- Check your email and API token are correct.
+- The token may have expired — generate a new one at https://id.atlassian.com/manage-profile/security/api-tokens and run `set_credentials.py` again.
 
-**"Connection refused"**
-- Make sure the server is running: `python server.py`
-- Check that port 3000 is not in use
+**MCP server not appearing in Claude Code**
+- Verify the `command` path in `.claude/settings.json` points to `.venv\Scripts\python.exe`.
+- Check dependencies are installed: `.venv\Scripts\pip list | findstr keyring`.
+- Test manually: `.venv\Scripts\python.exe server.py`.
 
 **"Invalid JQL"**
-- Check your JQL syntax at: https://your-domain.atlassian.net/issues/?jql=
+- Test your query directly at: `https://your-instance.atlassian.net/issues/?jql=<query>`

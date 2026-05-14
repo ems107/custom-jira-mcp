@@ -8,4 +8,7 @@ build/
 .venv/
 venv/
 
-# Note: Credentials are now stored in ~/.custom-jira-mcp/config.json (outside this repo)
+# Local MCP config (contains machine-specific absolute paths)
+.mcp.json
+
+# Note: Credentials are stored in Windows Credential Manager (service: custom-jira-mcp)
