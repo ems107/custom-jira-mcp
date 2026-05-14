@@ -42,14 +42,31 @@ class JiraClient:
         return comments
 
     def _simplify_issue(self, issue: Dict[str, Any]) -> Dict[str, Any]:
-        """Convert ADF fields to plain text in an issue response."""
+        """Convert ADF fields to plain text and strip noise from an issue response."""
         fields = issue.get('fields', {})
         if fields.get('description'):
             fields['description'] = self._extract_adf_text(fields['description'])
         for comment in fields.get('comment', {}).get('comments', []):
             if comment.get('body'):
                 comment['body'] = self._extract_adf_text(comment['body'])
+        issue['fields'] = self._clean(fields)
         return issue
+
+    def _clean(self, obj: Any) -> Any:
+        """Recursively strip noise: null customfields, self/avatarUrls, and user bloat."""
+        if isinstance(obj, dict):
+            if 'accountId' in obj:
+                return obj.get('displayName')
+            return {
+                k: self._clean(v)
+                for k, v in obj.items()
+                if not (k.startswith('customfield_') and v is None)
+                and k not in ('self', 'avatarUrls')
+                and v is not None
+            }
+        if isinstance(obj, list):
+            return [self._clean(i) for i in obj]
+        return obj
 
     def add_comment(self, issue_key: str, comment_text: str) -> Dict[str, Any]:
         """Add a comment to an issue"""
@@ -206,4 +223,4 @@ class JiraClient:
             'fields': ['key', 'summary', 'status', 'issuetype', 'priority', 'assignee'],
         }
         result = self._request('POST', "/search/jql", json=data)
-        return result.get('issues', [])
+        return [self._clean(i) for i in result.get('issues', [])]
