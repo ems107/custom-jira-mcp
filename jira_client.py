@@ -20,7 +20,8 @@ class JiraClient:
             timeout=30,
             **kwargs
         )
-        response.raise_for_status()
+        if not response.ok:
+            raise Exception(f"{response.status_code} {response.reason}: {response.text}")
         return response.json() if response.text else {}
 
     def get_issue(self, issue_key: str, expand: Optional[str] = None) -> Dict[str, Any]:
@@ -215,14 +216,15 @@ class JiraClient:
             if (part := self._extract_adf_text(child))
         )
 
-    def get_create_meta(self, project_key: str) -> Dict[str, Any]:
-        """Get available issue types and their fields for issue creation"""
-        params = {
-            'projectKeys': project_key,
-            'expand': 'projects.issuetypes.fields',
-        }
-        result = self._request('GET', "/issue/createmeta", params=params)
-        return self._clean(result)
+    def get_create_meta(self, project_key: str) -> List[Dict[str, Any]]:
+        """Get available issue types for a project"""
+        result = self._request('GET', f"/issue/createmeta/{project_key}/issuetypes")
+        return self._clean(result.get('issueTypes', []))
+
+    def get_issue_type_fields(self, project_key: str, issue_type_id: str) -> List[Dict[str, Any]]:
+        """Get fields available for a specific issue type"""
+        result = self._request('GET', f"/issue/createmeta/{project_key}/issuetypes/{issue_type_id}")
+        return self._clean(result.get('fields', []))
 
     def search_issues(self, jql: str, max_results: int = 50) -> List[Dict[str, Any]]:
         """Search for issues using JQL"""

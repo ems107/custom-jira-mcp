@@ -76,8 +76,14 @@ def reply_to_comment(issue_key: str, comment_id: str, reply: str) -> str:
 
 @mcp.tool()
 def get_create_meta(project_key: str) -> str:
-    """Get available issue types and their fields for a project, to know what to pass to create_issue"""
+    """Get available issue types for a project"""
     return json.dumps(jira.get_create_meta(project_key), indent=2)
+
+
+@mcp.tool()
+def get_issue_type_fields(project_key: str, issue_type_id: str) -> str:
+    """Get fields available for a specific issue type (use get_create_meta first to get the issue type ID)"""
+    return json.dumps(jira.get_issue_type_fields(project_key, issue_type_id), indent=2)
 
 
 @mcp.tool()
