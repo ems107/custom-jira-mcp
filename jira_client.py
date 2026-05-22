@@ -58,12 +58,14 @@ class JiraClient:
         """Recursively strip noise: null customfields, self/avatarUrls, and user bloat."""
         if isinstance(obj, dict):
             if 'accountId' in obj:
-                return obj.get('displayName')
+                result = {'accountId': obj.get('accountId'), 'displayName': obj.get('displayName')}
+                if obj.get('emailAddress'):
+                    result['emailAddress'] = obj['emailAddress']
+                return result
             return {
                 k: self._clean(v)
                 for k, v in obj.items()
-                if not (k.startswith('customfield_') and v is None)
-                and k not in ('self', 'avatarUrls')
+                if k not in ('self', 'avatarUrls')
                 and v is not None
             }
         if isinstance(obj, list):
